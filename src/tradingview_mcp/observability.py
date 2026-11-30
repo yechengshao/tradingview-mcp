@@ -75,8 +75,10 @@ class Telemetry:
                 started = time.perf_counter()
                 try:
                     result = await __fn(*args, **kwargs)
-                    if isinstance(result, dict) and bool(result.get('error') or result.get('isError')):
-                        self.emit('WARNING', operation='mcp.tool', tool=__name, outcome='tool_error', duration_ms=round((time.perf_counter()-started)*1000, 3))
+                    # Tool name and outcome only: arguments and result payloads are never logged.
+                    failed = isinstance(result, dict) and bool(result.get('error') or result.get('isError'))
+                    self.emit('WARNING' if failed else 'INFO', operation='mcp.tool', tool=__name,
+                              outcome='tool_error' if failed else 'completed', duration_ms=round((time.perf_counter()-started)*1000, 3))
                     return result
                 except Exception as error:
                     self.failure('mcp.tool', error, tool=__name, duration_ms=round((time.perf_counter()-started)*1000, 3))

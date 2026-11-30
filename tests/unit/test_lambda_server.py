@@ -104,3 +104,27 @@ def test_startup_emits_bounded_phase_timings_without_configuration_values():
     assert {'validate_environment', 'import_server', 'configure_mcp', 'build_http_app'} <= phases.keys()
     assert all(isinstance(v, (int, float)) and v >= 0 for v in phases.values())
     assert 'sentinel-secret-value' not in result.stdout.decode() + result.stderr.decode()
+
+
+def test_successful_and_failed_tool_calls_log_name_and_outcome_only(capsys):
+    import asyncio
+    from types import SimpleNamespace
+    from tradingview_mcp.observability import Telemetry
+    telemetry = Telemetry()
+    class Manager:
+        def __init__(self, fn):
+            self.tool = SimpleNamespace(name='top_gainers', fn=fn)
+        def list_tools(self):
+            return [self.tool]
+    async def ok(**kwargs):
+        return {'rows': [{'symbol': 'SECRETSYMBOL'}]}
+    async def failing(**kwargs):
+        return {'error': 'bad input'}
+    for fn in (ok, failing):
+        manager = Manager(fn)
+        telemetry.wrap_tools(manager)
+        asyncio.run(manager.tool.fn(api_key='SECRETARG'))
+    out = capsys.readouterr()
+    text = out.out + out.err
+    assert '"operation":"mcp.tool"' in text and '"outcome":"completed"' in text and '"outcome":"tool_error"' in text
+    assert 'SECRETSYMBOL' not in text and 'SECRETARG' not in text
