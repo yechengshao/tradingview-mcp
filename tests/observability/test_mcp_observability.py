@@ -66,7 +66,10 @@ async def test_concurrent_requests_keep_context_through_threaded_tools():
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=ObservedApp(application,telemetry)),base_url='http://test') as client:
         a,b=await asyncio.gather(*(client.post('/mcp',headers={'x-correlation-id':value}) for value in ['request_a','request_b']))
     assert a.json()['correlation_id']=='request_a' and b.json()['correlation_id']=='request_b'
-    assert _CONTEXT.get() is None and stream.getvalue()==''
+    assert _CONTEXT.get() is None and SECRET not in stream.getvalue()
+    records=[json.loads(line) for line in stream.getvalue().splitlines()]
+    assert sorted(r['correlation_id'] for r in records)==['request_a','request_b']
+    assert all(r['operation']=='mcp.tool' and r['outcome']=='completed' and r['tool']=='approved_tool' for r in records)
 
 
 def test_tool_error_envelopes_and_exceptions_preserve_behavior_without_raw_output():
