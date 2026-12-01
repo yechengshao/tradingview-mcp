@@ -5,6 +5,85 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Fixed
+- **`stock_prices` failed on bare US tickers and Yahoo spellings**: it
+  required `EXCHANGE:SYMBOL`, and AI clients list `NVDA, VOO, GLD …` without
+  exchanges, or Yahoo's `0700.HK` and `^VIX`; one such ticker failed the
+  whole call. On the hosted server, in 30 days, 17 of the 20 failed calls were
+  this.
+  - A bare US ticker is asked for on NASDAQ, NYSE and AMEX in the same
+    scanner request (preferred in that order; ETFs such as VOO and GLD are
+    AMEX on TradingView), and Yahoo's exchange suffixes are converted
+    (`0700.HK` → `HKEX:700`, `THYAO.IS` → `BIST:THYAO`). `resolved` says how
+    each was read.
+  - Inputs that aren't stock tickers (`^VIX`, `GC=F`, `EURUSD=X`) go under
+    `invalid` with the reason, and the rest are still priced. Only a call with
+    no readable ticker is an error.
+  - `EXCHANGE:SYMBOL` lists are asked for as before, except that a ticker
+    listed twice is asked for once (checked against all 340 such calls of
+    those 30 days).
+- **`timeframe="24h"` and `exchange="EURONEXT"` were rejected**: AI clients
+  ask `top_gainers` for the day's movers as `24h`, and name Euronext as a
+  whole. On the hosted server, in 30 days, both were errors (7 and 1 calls).
+  - `24h` now reads as `1D`, the daily candle. For crypto that is TradingView's
+    day from 00:00 UTC, not a rolling 24 hours. Intervals the server doesn't
+    serve (`30m`, `2h`, `12h`, …) still fail.
+  - `EURONEXT` is accepted. Single-symbol tools take the market whose list has
+    the symbol (`CSG` → Amsterdam, `MC` → Paris; Paris when none does), so the
+    first request goes to the right screener. Scans on `EURONEXT` read the
+    Paris list. A named venue (`EPA`, `AMS`, `BRU`, `LIS`) still decides.
+- **`yahoo_price` failed on spot gold and silver**: Yahoo Finance has no spot
+  precious metals. `XAUUSD=X` (spelled like `EURUSD=X`), `XAGUSD=X`, `XAU=X`
+  and plain `XAUUSD` answer 404, and `XAU-USD` is an unrelated token quoted
+  at 0. On the hosted server all 39 such `yahoo_price` calls since
+  2026-08-16 failed. Gold, silver, platinum and palladium against USD or USDT
+  (`XAUUSD`, `XAU-USD`, `XAU/USD`, `XAUUSDT`, with or without `=X`, and
+  `XAU=X`, also behind an `EXCHANGE:` prefix) are now quoted from Yahoo's
+  front-month futures, `GC=F`, `SI=F`, `PL=F` and `PA=F`. The result says so
+  in `note` and echoes `requested_symbol`. `smart_money_analysis` resolves
+  the same symbols the same way (`XAUUSD` on OANDA was a 404) and adds the
+  same `note`.
+- **Futures and commodity requests to the TA tools were errors**: AI clients
+  pass the futures venue as the exchange (`coin_analysis("CL1!", "NYMEX")`,
+  `CME 6E1!`, `CBOT_MINI YM1!`, `COMEX GC1!`, `CBOE VIX`) or ask for oil, gas,
+  copper or an index as a CFD the scanners don't serve (`TVC:USOIL`,
+  `OANDA:BCOUSD`, `CAPITALCOM:US30`). `coin_analysis`,
+  `multi_timeframe_analysis` and `combined_analysis` answered
+  INVALID_EXCHANGE, SYMBOL_NOT_FOUND or NO_DATA (21 calls in 30 days on the
+  hosted server). They now:
+  - analyse gold, silver, platinum and palladium futures on the TVC spot
+    feed the symbol aliases already used (`GC1!` on COMEX → `TVC:GOLD`), and
+    say so in `resolution_note`;
+  - answer other contracts and those CFDs with the futures contract on the
+    same underlying and the `futures_category_snapshot` call that quotes it
+    (`use_instead`, `note`), not an error;
+  - point VIX on Cboe at `yahoo_price("^VIX")` and `market_snapshot`.
+- **`coin_analysis` took ~20s while TradingView was refusing requests, then
+  called hour-old numbers "real-time"**: TradingView answers tradingview_ta's
+  requests with empty bodies in bursts of minutes. Every call after the
+  first failure slept out the 15s failure cooldown and retried three times;
+  on the hosted server none of those waits brought live data back (week to
+  2026-11-14: 171 failed fetches, none recovered), and the call ended on the
+  stale cache, up to an hour old, still labelled `"timestamp": "real-time"`.
+  `multi_timeframe_analysis` and the scans slept through the same cooldown
+  although their scanner requests never failed.
+  - While TradingView is refusing, the TA fetch answers from the stale cache
+    at once, or makes a single attempt when nothing is cached. It no longer
+    sleeps. The first failure of a burst keeps its two retries.
+  - A stale `coin_analysis` answer says so: `"timestamp": "delayed"`,
+    `data_age_seconds` and a `data_note`. It no longer pairs the old
+    indicators with a live ATR.
+  - `coin_analysis` has a time budget (`TRADINGVIEW_MCP_TA_DEADLINE_S`,
+    default 8s): each attempt's timeout is cut to what is left, and no retry
+    starts that the budget can't cover.
+  - The scanner path cools down only after its own failures.
+- **`compare_strategies` could name a strategy with no trades the winner**:
+  the leaderboard was sorted by return alone, and a strategy that never
+  trades reports 0%. When buy-and-hold and every strategy that traded lost
+  money, that 0% came first, so rank 1 and `winner` went to a strategy with
+  no trades (APP on 1y daily: `rsi_pullback`, 0 trades, buy-and-hold −37%).
+  Strategies that traded now rank first, by return; strategies without
+  trades rank last and are never the winner. `winner` is null when no
+  strategy traded, and `warnings` names the strategies without trades.
 - **No volume baseline in the TA-based tools** (`coin_analysis`,
   `multi_timeframe_analysis`, the stock score and trade quality, and the EGX
   tools): the indicator helpers divided by a `volume.SMA20` column that

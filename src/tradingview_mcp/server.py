@@ -80,6 +80,7 @@ from tradingview_mcp.core.services.futures_service import (
     get_futures_category_snapshot,
     get_futures_watchlist,
 )
+from tradingview_mcp.core.services.futures_redirect import route_futures_request
 from tradingview_mcp.core.services.stock_screener_service import (
     EXAMPLE_MARKETS,
     fetch_stock_prices,
@@ -95,10 +96,12 @@ from tradingview_mcp.core.utils.validators import (
     validate_exchange,
     normalize_tradingview_symbol,
     normalize_yahoo_symbol,
+    yahoo_metal_futures,
 )
 from tradingview_mcp.core.errors import (
     ErrorCode,
     exception_to_envelope,
+    is_error,
     make_error,
 )
 
@@ -134,7 +137,7 @@ async def top_gainers(exchange: str = "KUCOIN", timeframe: str = "15m", limit: i
 
     Args:
         exchange: Exchange name — crypto: KUCOIN, BINANCE, BYBIT, MEXC; stocks: EGX, BIST, NASDAQ, NYSE, BURSA, HKEX, SSE, SZSE, TWSE, TPEX, EPA (Euronext Paris), AMS, BRU, LIS, MIL, LSE, SIX, BME, XETRA, FWB, TSX, TSXV, NSE, BSE (India), IDX (Indonesia)
-        timeframe: One of 5m, 15m, 1h, 4h, 1D, 1W, 1M
+        timeframe: One of 5m, 15m, 1h, 4h, 1D, 1W, 1M ("24h" reads as 1D, the daily candle)
         limit: Number of rows to return (max 50)
 
     Returns:
@@ -239,7 +242,9 @@ def coin_analysis(symbol: str, exchange: str = "KUCOIN", timeframe: str = "15m")
     "get_technical_analysis" or "get_technical_summary" tool — use THIS one).
     Use `multi_timeframe_analysis` instead when you need trend alignment
     across several timeframes, and `combined_analysis` when you also want
-    news sentiment + headlines in the same call.
+    news sentiment + headlines in the same call. Futures contracts (ES1!,
+    CL1!, …) and oil/gas/copper are quoted by the futures_* tools, not
+    analysed here; gold, silver, platinum and palladium are (GC1! → TVC:GOLD).
 
     Example: coin_analysis(symbol="BTCUSDT", exchange="BINANCE", timeframe="1h")
 
@@ -252,11 +257,25 @@ def coin_analysis(symbol: str, exchange: str = "KUCOIN", timeframe: str = "15m")
         Detailed analysis with all indicators and metrics
     """
     try:
-        exchange = validate_exchange(exchange, "KUCOIN")
+        route = route_futures_request(symbol, exchange, "coin_analysis")
+        if route and route.answer:
+            return route.answer
+        requested_exchange = exchange
+        exchange = validate_exchange(route.exchange if route else exchange, "KUCOIN")
         timeframe = validate_timeframe(timeframe, "15m")
-        return analyze_coin(symbol, exchange, timeframe)
+        result = analyze_coin(symbol, exchange, timeframe)
+        return _with_route_note(result, route, requested_exchange)
     except Exception as e:
         return exception_to_envelope(e, context="coin_analysis")
+
+
+def _with_route_note(result, route, requested_exchange: str):
+    """Say so when a futures request was analysed on another venue (COMEX
+    gold futures on TVC's spot feed). No-op without a route or on an error."""
+    if route and route.note and isinstance(result, dict) and not is_error(result):
+        result["requested_exchange"] = requested_exchange
+        result["resolution_note"] = route.note
+    return result
 
 
 # ── Candle pattern tools ───────────────────────────────────────────────────────
@@ -623,7 +642,8 @@ def smart_money_analysis(
         symbol: Bare ticker — EGX: "COMI", "TMGH"; US: "AAPL"; crypto pairs
             work via Yahoo notation ("BTC-USD").
         exchange: EGX (maps to Yahoo .CA), BIST (.IS), TADAWUL (.SR); anything
-            else passes the symbol to Yahoo unchanged.
+            else passes the symbol to Yahoo unchanged, except spot metals
+            (XAUUSD on OANDA → gold futures GC=F; the result's `note` says so).
         period: 1mo | 3mo | 6mo | 1y | 2y (default 6mo)
         interval: 1d (default) or 1h
     """
@@ -678,12 +698,17 @@ async def multi_timeframe_analysis(symbol: str, exchange: str = "KUCOIN") -> dic
         exchange: Exchange — crypto: KUCOIN, BINANCE, MEXC; stocks: EGX, BIST, NASDAQ, NYSE, AMEX, NYSEARCA, PCX, SSE, SZSE, TWSE, TPEX, EPA (Euronext Paris), AMS, BRU, LIS, MIL, LSE, SIX, BME, XETRA, FWB, TSX, TSXV, NSE, BSE (India), IDX (Indonesia)
     """
     try:
-        exchange = validate_exchange(exchange, "KUCOIN")
+        route = route_futures_request(symbol, exchange, "multi_timeframe_analysis")
+        if route and route.answer:
+            return route.answer
+        requested_exchange = exchange
+        exchange = validate_exchange(route.exchange if route else exchange, "KUCOIN")
         full_symbol = normalize_tradingview_symbol(symbol, exchange)
         # tradingview_ta backs this with a single threading.Semaphore-gated
         # request; pushing the whole call to a thread keeps the event loop
         # free while we wait on the upstream HTTP.
-        return await asyncio.to_thread(run_multi_timeframe_analysis, full_symbol, exchange)
+        result = await asyncio.to_thread(run_multi_timeframe_analysis, full_symbol, exchange)
+        return _with_route_note(result, route, requested_exchange)
     except Exception as e:
         return exception_to_envelope(e, context="multi_timeframe_analysis")
 
@@ -732,7 +757,10 @@ async def combined_analysis(symbol: str, exchange: str = "NASDAQ", timeframe: st
         timeframe: Analysis timeframe (5m, 15m, 1h, 4h, 1D, 1W)
     """
     try:
-        exchange_clean = validate_exchange(exchange, "NASDAQ")
+        route = route_futures_request(symbol, exchange, "combined_analysis")
+        if route and route.answer:
+            return route.answer
+        exchange_clean = validate_exchange(route.exchange if route else exchange, "NASDAQ")
         timeframe_clean = validate_timeframe(timeframe, "1D")
     except Exception as e:
         return exception_to_envelope(e, context="combined_analysis")
@@ -766,7 +794,7 @@ async def combined_analysis(symbol: str, exchange: str = "NASDAQ", timeframe: st
     confidence = "HIGH" if signals_agree else "MIXED"
     tech_signal = tech.get("market_sentiment", {}).get("buy_sell_signal", "N/A") if isinstance(tech, dict) else "N/A"
 
-    return {
+    result = {
         "symbol": symbol,
         "exchange": exchange_clean,
         "timeframe": timeframe_clean,
@@ -784,6 +812,7 @@ async def combined_analysis(symbol: str, exchange: str = "NASDAQ", timeframe: st
             ),
         },
     }
+    return _with_route_note(result, route, exchange)
 
 
 # ── Backtest tools ─────────────────────────────────────────────────────────────
@@ -882,10 +911,19 @@ def walk_forward_backtest_strategy(
 async def yahoo_price(symbol: str) -> dict:
     """Real-time price quote from Yahoo Finance for any stock, crypto, ETF or index.
 
+    Yahoo has no spot gold, silver, platinum or palladium (XAUUSD=X, XAGUSD,
+    OANDA:XPTUSD…): those are quoted from the front-month futures (GC=F,
+    SI=F, PL=F, PA=F), and the result's `note` says so.
+
     Args:
         symbol: Yahoo Finance symbol — e.g. AAPL, BTC-USD, SPY, ^GSPC, EURUSD=X, THYAO.IS
     """
-    return await get_price_async(normalize_yahoo_symbol(symbol))
+    result = await get_price_async(normalize_yahoo_symbol(symbol))
+    metal = yahoo_metal_futures(symbol)
+    if metal:
+        result["requested_symbol"] = (symbol or "").strip().upper()
+        result["note"] = metal[1]
+    return result
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Global Market Snapshot", readOnlyHint=True, destructiveHint=False, openWorldHint=True))
@@ -934,7 +972,9 @@ async def stock_extended_hours(symbol: str) -> dict:
         symbol: US stock symbol — AAPL, NVDA, TSLA, SPY, ^GSPC, etc.
 
     Returns:
-        - pre_market: {price, as_of_utc, change_vs_previous_close_pct} or null
+        - pre_market: {price, as_of_utc, change_vs_previous_close_pct, reference_close} or null;
+          the change is measured from reference_close, the last regular close
+          (before the open that is newer than previous_close)
         - regular: {price, as_of_utc, change_pct} (consolidated tape close)
         - post_market: {price, as_of_utc, change_vs_regular_close_pct} or null
         - previous_close, currency, exchange, market_state for context
@@ -1157,15 +1197,19 @@ async def stock_prices(tickers: str) -> dict:
     """Current price + daily % change for specific stock symbols.
 
     Args:
-        tickers: comma-separated EXCHANGE:SYMBOL list (max 2000 — one
-            upstream request even at full size), e.g.
-            "NASDAQ:NVDA, NASDAQ:TSLA, KRX:005930". The exchange prefix is
-            required — the scanner's direct-ticker lookup is exchange-scoped.
+        tickers: comma-separated list (max 2000 — one upstream request even
+            at full size), e.g. "NASDAQ:NVDA, NASDAQ:TSLA, KRX:005930".
+            EXCHANGE:SYMBOL is asked for as is; a bare US ticker ("NVDA",
+            "VOO") is looked up on NASDAQ, NYSE and AMEX, and a Yahoo symbol
+            with an exchange suffix ("0700.HK", "THYAO.IS") is converted.
+            Indices, futures and FX ("^VIX", "GC=F") are yahoo_price's.
 
     Returns:
         Envelope dict: rows of {ticker, symbol, description, exchange, price,
-        open, high, low, currency, change_percent} plus a not_found list naming any requested
-        ticker the scanner didn't recognize.
+        open, high, low, currency, change_percent}, a not_found list naming any
+        requested ticker the scanner didn't recognize, `resolved` (how bare and
+        Yahoo-style inputs were read) and `invalid` (inputs that aren't stock
+        tickers, with the reason). Only a call with no readable ticker fails.
     """
     try:
         return await asyncio.to_thread(fetch_stock_prices, tickers)
