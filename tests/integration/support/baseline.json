@@ -1,7 +1,7 @@
 {
-  "baseline_ref": "b2d25652064b5e6e80f2e8d2d705e1a3343efd75",
+  "baseline_ref": "0b9ce7d1727a24941623fc4686d6dea412360ad6",
   "capture": {
-    "dependency_lock_sha256": "1388f4eb3f36002d4d5b8ea93af6598aa79cc4d509874b8c4e8277adafb91237",
+    "dependency_lock_sha256": "0927eb6ecb51477950d53101e75948278ceee4ca9cd83b50c6c02d2443d31a93",
     "packages": {
       "httpx": "0.28.1",
       "mcp": "1.29.0",
@@ -256,7 +256,7 @@
           "readOnlyHint": true,
           "title": "Full Technical Analysis"
         },
-        "description": "Get detailed analysis for a specific asset (coin or stock) on specified exchange and timeframe.\n\n    This is the canonical single-symbol technical readout (there is no\n    \"get_technical_analysis\" or \"get_technical_summary\" tool \u2014 use THIS one).\n    Use `multi_timeframe_analysis` instead when you need trend alignment\n    across several timeframes, and `combined_analysis` when you also want\n    news sentiment + headlines in the same call.\n\n    Example: coin_analysis(symbol=\"BTCUSDT\", exchange=\"BINANCE\", timeframe=\"1h\")\n\n    Args:\n        symbol: Bare ticker, no exchange prefix \u2014 crypto: \"BTCUSDT\", \"ETHUSDT\"; stocks: \"COMI\" (EGX), \"THYAO\" (BIST), \"600519\" (SSE), \"300251\" (SZSE), \"2330\" (TWSE), \"3105\" (TPEX)\n        exchange: Exchange \u2014 crypto: KUCOIN, BINANCE, MEXC; stocks: EGX, BIST, NASDAQ, NYSE, BURSA, HKEX, SSE, SZSE, TWSE, TPEX, EPA (Euronext Paris), AMS, BRU, LIS, MIL, LSE, SIX, BME, XETRA, FWB, TSX, TSXV, NSE, BSE (India), IDX (Indonesia). If the symbol isn't listed there, the error's `listed_on` field names exchanges that do list it.\n        timeframe: Time interval (5m, 15m, 1h, 4h, 1D, 1W, 1M)\n\n    Returns:\n        Detailed analysis with all indicators and metrics\n    ",
+        "description": "Get detailed analysis for a specific asset (coin or stock) on specified exchange and timeframe.\n\n    This is the canonical single-symbol technical readout (there is no\n    \"get_technical_analysis\" or \"get_technical_summary\" tool \u2014 use THIS one).\n    Use `multi_timeframe_analysis` instead when you need trend alignment\n    across several timeframes, and `combined_analysis` when you also want\n    news sentiment + headlines in the same call. Futures contracts (ES1!,\n    CL1!, \u2026) and oil/gas/copper are quoted by the futures_* tools, not\n    analysed here; gold, silver, platinum and palladium are (GC1! \u2192 TVC:GOLD).\n\n    Example: coin_analysis(symbol=\"BTCUSDT\", exchange=\"BINANCE\", timeframe=\"1h\")\n\n    Args:\n        symbol: Bare ticker, no exchange prefix \u2014 crypto: \"BTCUSDT\", \"ETHUSDT\"; stocks: \"COMI\" (EGX), \"THYAO\" (BIST), \"600519\" (SSE), \"300251\" (SZSE), \"2330\" (TWSE), \"3105\" (TPEX)\n        exchange: Exchange \u2014 crypto: KUCOIN, BINANCE, MEXC; stocks: EGX, BIST, NASDAQ, NYSE, BURSA, HKEX, SSE, SZSE, TWSE, TPEX, EPA (Euronext Paris), AMS, BRU, LIS, MIL, LSE, SIX, BME, XETRA, FWB, TSX, TSXV, NSE, BSE (India), IDX (Indonesia). If the symbol isn't listed there, the error's `listed_on` field names exchanges that do list it.\n        timeframe: Time interval (5m, 15m, 1h, 4h, 1D, 1W, 1M)\n\n    Returns:\n        Detailed analysis with all indicators and metrics\n    ",
         "inputSchema": {
           "properties": {
             "exchange": {
@@ -979,7 +979,7 @@
           "readOnlyHint": true,
           "title": "Smart Money Analysis"
         },
-        "description": "Banker/hot-money proxy read for one symbol from price+volume history.\n\n    Three independent families, computed from Yahoo Finance OHLCV:\n      - mcdx_style: RSI-horizon decomposition (banker RSI50 / hot-money RSI40\n        / retail RSI14, each scaled 0-20) \u2014 sustained slow-horizon strength\n        that fast horizons can't fake reads as institutional accumulation.\n      - banker_fund_oscillator: EMA(13)-smoothed 34-bar stochastic of the\n        weighted typical price, 0-100, with BANKER_ENTRY/EXIT states.\n      - volume_flow_composite: CMF(20) + MFI(14) + OBV trend + up/down volume\n        balance \u2192 0-100 accumulation score.\n    Plus a consensus vote across the three.\n\n    These are documented, reproducible formula variants inspired by the\n    public \"banker fund\" indicator family \u2014 NOT actual institutional-flow\n    data, and not copies of any closed-source script.\n\n    Args:\n        symbol: Bare ticker \u2014 EGX: \"COMI\", \"TMGH\"; US: \"AAPL\"; crypto pairs\n            work via Yahoo notation (\"BTC-USD\").\n        exchange: EGX (maps to Yahoo .CA), BIST (.IS), TADAWUL (.SR); anything\n            else passes the symbol to Yahoo unchanged.\n        period: 1mo | 3mo | 6mo | 1y | 2y (default 6mo)\n        interval: 1d (default) or 1h\n    ",
+        "description": "Banker/hot-money proxy read for one symbol from price+volume history.\n\n    Three independent families, computed from Yahoo Finance OHLCV:\n      - mcdx_style: RSI-horizon decomposition (banker RSI50 / hot-money RSI40\n        / retail RSI14, each scaled 0-20) \u2014 sustained slow-horizon strength\n        that fast horizons can't fake reads as institutional accumulation.\n      - banker_fund_oscillator: EMA(13)-smoothed 34-bar stochastic of the\n        weighted typical price, 0-100, with BANKER_ENTRY/EXIT states.\n      - volume_flow_composite: CMF(20) + MFI(14) + OBV trend + up/down volume\n        balance \u2192 0-100 accumulation score.\n    Plus a consensus vote across the three.\n\n    These are documented, reproducible formula variants inspired by the\n    public \"banker fund\" indicator family \u2014 NOT actual institutional-flow\n    data, and not copies of any closed-source script.\n\n    Args:\n        symbol: Bare ticker \u2014 EGX: \"COMI\", \"TMGH\"; US: \"AAPL\"; crypto pairs\n            work via Yahoo notation (\"BTC-USD\").\n        exchange: EGX (maps to Yahoo .CA), BIST (.IS), TADAWUL (.SR); anything\n            else passes the symbol to Yahoo unchanged, except spot metals\n            (XAUUSD on OANDA \u2192 gold futures GC=F; the result's `note` says so).\n        period: 1mo | 3mo | 6mo | 1y | 2y (default 6mo)\n        interval: 1d (default) or 1h\n    ",
         "inputSchema": {
           "properties": {
             "exchange": {
@@ -1083,7 +1083,7 @@
           "readOnlyHint": true,
           "title": "Extended-Hours Stock Price"
         },
-        "description": "Real-time pre-market and after-hours prices for a US stock symbol.\n\n    Use this when the user asks about a stock outside the regular 9:30am-4pm\n    ET session \u2014 earnings reactions, overnight news, \"what is X doing in\n    after-hours?\", \"how did Y open in pre-market?\". Returns the most recent\n    valid print from each session window (pre-market, regular, post-market)\n    along with computed % changes vs. the previous close and the regular\n    close, respectively.\n\n    During the regular session, post_market will be null (no data yet).\n    On weekends/holidays, returns whatever's most recent in each window.\n\n    Args:\n        symbol: US stock symbol \u2014 AAPL, NVDA, TSLA, SPY, ^GSPC, etc.\n\n    Returns:\n        - pre_market: {price, as_of_utc, change_vs_previous_close_pct} or null\n        - regular: {price, as_of_utc, change_pct} (consolidated tape close)\n        - post_market: {price, as_of_utc, change_vs_regular_close_pct} or null\n        - previous_close, currency, exchange, market_state for context\n    ",
+        "description": "Real-time pre-market and after-hours prices for a US stock symbol.\n\n    Use this when the user asks about a stock outside the regular 9:30am-4pm\n    ET session \u2014 earnings reactions, overnight news, \"what is X doing in\n    after-hours?\", \"how did Y open in pre-market?\". Returns the most recent\n    valid print from each session window (pre-market, regular, post-market)\n    along with computed % changes vs. the previous close and the regular\n    close, respectively.\n\n    During the regular session, post_market will be null (no data yet).\n    On weekends/holidays, returns whatever's most recent in each window.\n\n    Args:\n        symbol: US stock symbol \u2014 AAPL, NVDA, TSLA, SPY, ^GSPC, etc.\n\n    Returns:\n        - pre_market: {price, as_of_utc, change_vs_previous_close_pct, reference_close} or null;\n          the change is measured from reference_close, the last regular close\n          (before the open that is newer than previous_close)\n        - regular: {price, as_of_utc, change_pct} (consolidated tape close)\n        - post_market: {price, as_of_utc, change_vs_regular_close_pct} or null\n        - previous_close, currency, exchange, market_state for context\n    ",
         "inputSchema": {
           "properties": {
             "symbol": {
@@ -1179,7 +1179,7 @@
           "readOnlyHint": true,
           "title": "Multi-Symbol Stock Prices"
         },
-        "description": "Current price + daily % change for specific stock symbols.\n\n    Args:\n        tickers: comma-separated EXCHANGE:SYMBOL list (max 2000 \u2014 one\n            upstream request even at full size), e.g.\n            \"NASDAQ:NVDA, NASDAQ:TSLA, KRX:005930\". The exchange prefix is\n            required \u2014 the scanner's direct-ticker lookup is exchange-scoped.\n\n    Returns:\n        Envelope dict: rows of {ticker, symbol, description, exchange, price,\n        open, high, low, currency, change_percent} plus a not_found list naming any requested\n        ticker the scanner didn't recognize.\n    ",
+        "description": "Current price + daily % change for specific stock symbols.\n\n    Args:\n        tickers: comma-separated list (max 2000 \u2014 one upstream request even\n            at full size), e.g. \"NASDAQ:NVDA, NASDAQ:TSLA, KRX:005930\".\n            EXCHANGE:SYMBOL is asked for as is; a bare US ticker (\"NVDA\",\n            \"VOO\") is looked up on NASDAQ, NYSE and AMEX, and a Yahoo symbol\n            with an exchange suffix (\"0700.HK\", \"THYAO.IS\") is converted.\n            Indices, futures and FX (\"^VIX\", \"GC=F\") are yahoo_price's.\n\n    Returns:\n        Envelope dict: rows of {ticker, symbol, description, exchange, price,\n        open, high, low, currency, change_percent}, a not_found list naming any\n        requested ticker the scanner didn't recognize, `resolved` (how bare and\n        Yahoo-style inputs were read) and `invalid` (inputs that aren't stock\n        tickers, with the reason). Only a call with no readable ticker fails.\n    ",
         "inputSchema": {
           "properties": {
             "tickers": {
@@ -1248,7 +1248,7 @@
           "readOnlyHint": true,
           "title": "Top Gainers Screener"
         },
-        "description": "Return top gainers for an exchange and timeframe using Bollinger Band analysis.\n\n    Args:\n        exchange: Exchange name \u2014 crypto: KUCOIN, BINANCE, BYBIT, MEXC; stocks: EGX, BIST, NASDAQ, NYSE, BURSA, HKEX, SSE, SZSE, TWSE, TPEX, EPA (Euronext Paris), AMS, BRU, LIS, MIL, LSE, SIX, BME, XETRA, FWB, TSX, TSXV, NSE, BSE (India), IDX (Indonesia)\n        timeframe: One of 5m, 15m, 1h, 4h, 1D, 1W, 1M\n        limit: Number of rows to return (max 50)\n\n    Returns:\n        list[dict] on success. On ANY failure returns a structured error\n        envelope ``{\"error\": {\"code\": ..., \"retryable\": ...}}`` \u2014 never a\n        raw exception string.\n    ",
+        "description": "Return top gainers for an exchange and timeframe using Bollinger Band analysis.\n\n    Args:\n        exchange: Exchange name \u2014 crypto: KUCOIN, BINANCE, BYBIT, MEXC; stocks: EGX, BIST, NASDAQ, NYSE, BURSA, HKEX, SSE, SZSE, TWSE, TPEX, EPA (Euronext Paris), AMS, BRU, LIS, MIL, LSE, SIX, BME, XETRA, FWB, TSX, TSXV, NSE, BSE (India), IDX (Indonesia)\n        timeframe: One of 5m, 15m, 1h, 4h, 1D, 1W, 1M (\"24h\" reads as 1D, the daily candle)\n        limit: Number of rows to return (max 50)\n\n    Returns:\n        list[dict] on success. On ANY failure returns a structured error\n        envelope ``{\"error\": {\"code\": ..., \"retryable\": ...}}`` \u2014 never a\n        raw exception string.\n    ",
         "inputSchema": {
           "properties": {
             "exchange": {
@@ -1522,7 +1522,7 @@
           "readOnlyHint": true,
           "title": "Real-Time Price Quote"
         },
-        "description": "Real-time price quote from Yahoo Finance for any stock, crypto, ETF or index.\n\n    Args:\n        symbol: Yahoo Finance symbol \u2014 e.g. AAPL, BTC-USD, SPY, ^GSPC, EURUSD=X, THYAO.IS\n    ",
+        "description": "Real-time price quote from Yahoo Finance for any stock, crypto, ETF or index.\n\n    Yahoo has no spot gold, silver, platinum or palladium (XAUUSD=X, XAGUSD,\n    OANDA:XPTUSD\u2026): those are quoted from the front-month futures (GC=F,\n    SI=F, PL=F, PA=F), and the result's `note` says so.\n\n    Args:\n        symbol: Yahoo Finance symbol \u2014 e.g. AAPL, BTC-USD, SPY, ^GSPC, EURUSD=X, THYAO.IS\n    ",
         "inputSchema": {
           "properties": {
             "symbol": {
@@ -1590,9 +1590,9 @@
   "file_sha256": {
     ".github/workflows/publish-image.yml": "287e9e94d715d9a77c9e6739cd9aaf74e7fd49c8981e2bddc2d3dd315e13c38d",
     ".github/workflows/test.yml": "d7daa158676d5cd41abdc644154c944102e0f525fbfb7920c6d497742bf26774",
-    "Dockerfile": "1bd32da999e50b38c85a000a121cf6ebf514fc314b5899eb5e49efc97cbf4216",
-    "docker-compose.yml": "f1f40060d845d5b52951dece2be082cfbf20249aa08c64a0b32b72cbed6a1c09",
-    "src/tradingview_mcp/server.py": "6328c29b48250b8bbb1b5fb5f597d25b0b4cc7edfa25dbbe9857154a4ba8df4c"
+    "Dockerfile": "403240aaaec6add612221da1b72022eb8b62b82e73c359c1688f964c1e9feb36",
+    "docker-compose.yml": "307bcc0bed9811ec45ea5d541ba96ed6322229da081e5fb8406239d79258719f",
+    "src/tradingview_mcp/server.py": "72e62b74832f7f63b6d9edfae04aaade4f99c8b14d4d1a5f39c7f81eee217b1f"
   },
   "launch": {
     "docker": [
