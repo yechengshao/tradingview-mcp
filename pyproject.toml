@@ -60,6 +60,8 @@ tradingview-mcp = "tradingview_mcp.server:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+# Only ship this package; exclude unrelated scratch directories under src/.
+include = ["tradingview_mcp*"]
 
 [tool.setuptools.package-data]
 tradingview_mcp = ["coinlist/*.txt"]

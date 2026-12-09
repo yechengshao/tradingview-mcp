@@ -514,6 +514,10 @@ MIT License — see [LICENSE](https://github.com/atilaahmettaner/tradingview-mcp
 
 *Disclaimer: This tool is for educational and research purposes only. It does not constitute financial advice. Always do your own research before making investment decisions.*
 
+## Contributors
+
+The upstream contributors and their work are listed in [AUTHORS.md](AUTHORS.md).
+
 ## AWS Lambda (optional)
 
 See [the Lambda deployment guide](docs/lambda-deployment.md) for the separate ARM64 service image, native provider environment and deploy/update/rollback workflow. [Spec 001](specs/001-add-lambda-deployment/spec.md) covers this project's MCP service, ECR publication and publishing IAM. Existing Docker and local launch options remain available.
